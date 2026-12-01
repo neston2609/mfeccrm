@@ -23,7 +23,7 @@ Updated: 2026-12-01
 - Latest `npm audit fix` updated compatible transitive packages; Vite was moved to 6.4.x (supported by the installed Node 20 and plugin-react 4). Production-tree audit now reports 4 high findings through Prisma 6's `@prisma/config` dependencies (`deepmerge-ts` and `effect`); a forced Prisma 7 upgrade is not performed pending migration/client compatibility work. Full-tree audit also reports dev-tool findings (latest scan: 23 total, 4 high, 19 moderate).
 - Prisma SQLite client generation and all seven SQLite migrations, including `AuthLoginAttempt`, passed; migration status reports no pending migrations.
 - Prisma SQLite schema validation and PostgreSQL schema validation passed (PostgreSQL validation used a placeholder URL only; no PostgreSQL server was connected).
-- `npm test --workspace @mfec-crm/api -- --runInBand`: passed, 20 tests across four suites including session token hashing, login throttling, response PII redaction, request-size protection and workflow runtime/governance.
+- `npm test --workspace @mfec-crm/api -- --runInBand`: passed, 21 tests across four suites including session token hashing, login throttling, response PII redaction, request-size protection and workflow runtime/governance.
 - `npm run build`: passed for Nest API and React/Vite production app on Vite 6.4.x.
 - SQLite seed/runtime smoke could not be rerun on this host: Node is Windows ARM64, while the generated Prisma 6 query engine is not a valid ARM64 Windows binary here. Do not infer seed or end-to-end startup success from schema/migration checks; rerun with a supported matching Prisma engine/runtime before release.
 - No authorized live Banking API integration calls were made; no Banking writes were attempted.
