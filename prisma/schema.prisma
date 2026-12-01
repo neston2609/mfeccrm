@@ -1,0 +1,336 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String      @id @default(uuid())
+  username     String      @unique
+  displayName  String
+  passwordHash String
+  active       Boolean     @default(true)
+  roles        UserRole[]
+  sessions     Session[]
+  assignments  TicketAssignment[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+}
+
+model AuthLoginAttempt {
+  id           String   @id @default(uuid())
+  usernameHash String
+  ipHash       String
+  success      Boolean
+  createdAt    DateTime @default(now())
+  @@index([usernameHash, success, createdAt])
+  @@index([ipHash, success, createdAt])
+  @@index([createdAt])
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  name        String
+  userRoles   UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id    String           @id @default(uuid())
+  code  String           @unique
+  roles RolePermission[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+}
+
+model CustomerReference {
+  id                String   @id @default(uuid())
+  sourceSystem      String
+  bankingCustomerId String
+  cifId             String
+  customerType      String?
+  referenceStatus   String   @default("ACTIVE")
+  lastSyncedAt      DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  tickets           Ticket[]
+  @@unique([sourceSystem, bankingCustomerId])
+  @@unique([sourceSystem, cifId])
+  @@index([cifId])
+}
+
+model Ticket {
+  id                String              @id @default(uuid())
+  number            String              @unique
+  type              String
+  status            String
+  priority          String              @default("NORMAL")
+  subject           String
+  description       String?
+  customerReferenceId String?
+  customerReference CustomerReference?  @relation(fields: [customerReferenceId], references: [id], onDelete: Restrict)
+  interaction       Interaction?
+  serviceRequest    ServiceRequest?
+  caseRecord        CaseRecord?
+  assignments       TicketAssignment[]
+  activities        TicketActivity[]
+  createdById       String
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  @@index([type, status, createdAt])
+  @@index([customerReferenceId, createdAt])
+}
+
+model Interaction {
+  id                  String   @id @default(uuid())
+  ticketId            String   @unique
+  channel             String   @default("PHONE")
+  direction           String   @default("INBOUND")
+  contactReason       String?
+  agentName           String?
+  summary             String?
+  startedAt           DateTime @default(now())
+  endedAt             DateTime?
+  wrapUpCode          String?
+  sourcePlatform      String?
+  conversationId      String?
+  participantId       String?
+  verificationStatus  String   @default("NOT_VERIFIED")
+  ticket              Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  @@index([conversationId])
+}
+
+model ServiceRequest {
+  id            String   @id @default(uuid())
+  ticketId      String   @unique
+  serviceCode   String
+  formVersion   Int      @default(1)
+  requestData   Json
+  approvalStatus String @default("NOT_REQUIRED")
+  fulfillmentStatus String @default("NOT_STARTED")
+  ticket        Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model CaseRecord {
+  id             String   @id @default(uuid())
+  ticketId       String   @unique
+  category       String   @default("GENERAL")
+  severity       String   @default("NORMAL")
+  transactionRef Json?
+  rootCause      String?
+  resolution     String?
+  ticket         Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model TicketAssignment {
+  id         String   @id @default(uuid())
+  ticketId   String
+  userId     String?
+  team       String?
+  assignedBy String
+  assignedAt DateTime @default(now())
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id])
+  @@index([userId, assignedAt])
+}
+
+model TicketActivity {
+  id        String   @id @default(uuid())
+  ticketId  String
+  actorId   String
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  @@index([ticketId, createdAt])
+}
+
+model ServiceCatalogItem {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  nameEn      String
+  nameTh      String
+  description String?
+  category    String
+  fulfillmentMode String @default("MANUAL_TASK")
+  active      Boolean  @default(true)
+  formSchema  Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model WorkflowDefinition {
+  id        String            @id @default(uuid())
+  code      String            @unique
+  name      String
+  active    Boolean           @default(false)
+  versions  WorkflowVersion[]
+  createdAt DateTime          @default(now())
+}
+
+model WorkflowVersion {
+  id           String             @id @default(uuid())
+  definitionId String
+  version      Int
+  definition   WorkflowDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  graph        Json
+  published    Boolean            @default(false)
+  createdById  String?
+  publishedAt  DateTime?
+  publishedById String?
+  instances    WorkflowInstance[]
+  createdAt    DateTime           @default(now())
+  @@unique([definitionId, version])
+}
+
+model WorkflowInstance {
+  id        String         @id @default(uuid())
+  versionId String
+  ticketId  String?
+  status    String         @default("QUEUED")
+  variables Json
+  currentNodeId String?
+  error     String?
+  leaseUntil DateTime?
+  version   WorkflowVersion @relation(fields: [versionId], references: [id])
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  steps     WorkflowExecutionStep[]
+  tasks     Task[]
+}
+
+model WorkflowExecutionStep {
+  id         String   @id @default(uuid())
+  instanceId String
+  nodeId     String
+  status     String
+  input      Json?
+  output     Json?
+  error      String?
+  startedAt  DateTime @default(now())
+  endedAt    DateTime?
+  instance   WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  @@unique([instanceId, nodeId])
+  @@index([instanceId, startedAt])
+}
+
+model ApprovalTask {
+  id          String   @id @default(uuid())
+  instanceId  String
+  nodeId      String?
+  ticketId    String?
+  status      String   @default("PENDING")
+  snapshotHash String
+  snapshot    Json
+  assignedRole String?
+  decidedBy   String?
+  decision    String?
+  comment     String?
+  createdAt   DateTime @default(now())
+  decidedAt   DateTime?
+  @@index([status, assignedRole, createdAt])
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  number      String   @unique
+  title       String
+  description String?
+  status      String   @default("OPEN")
+  assignedRole String?
+  assignedUserId String?
+  dueAt       DateTime?
+  result      Json?
+  instanceId  String?
+  ticketId    String?
+  instance    WorkflowInstance? @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+  @@index([status, assignedRole, dueAt])
+}
+
+model BackgroundJob {
+  id          String   @id @default(uuid())
+  type        String
+  payload     Json
+  status      String   @default("QUEUED")
+  attempts    Int      @default(0)
+  runAt       DateTime @default(now())
+  leaseUntil  DateTime?
+  lastError   String?
+  createdAt   DateTime @default(now())
+  @@index([status, runAt])
+}
+
+model BankingConnection {
+  id            String   @id @default(uuid())
+  name          String   @default("Bank of MFEC")
+  providerType  String   @default("BANK_OF_MFEC")
+  baseUrl       String?
+  authType      String   @default("X_API_KEY")
+  encryptedSecret String?
+  timeoutMs     Int      @default(10000)
+  writeEnabled  Boolean  @default(false)
+  lastSuccessAt DateTime?
+  lastError     String?
+  updatedAt     DateTime @updatedAt
+}
+
+model IntegrationLog {
+  id            String   @id @default(uuid())
+  operation     String
+  method        String
+  path          String
+  statusCode    Int?
+  durationMs    Int
+  success       Boolean
+  errorCode     String?
+  correlationId String?
+  createdAt     DateTime @default(now())
+  @@index([createdAt, success])
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  actorId       String
+  action        String
+  resourceType  String
+  resourceId    String?
+  correlationId String?
+  details       Json?
+  createdAt     DateTime @default(now())
+  @@index([resourceType, resourceId, createdAt])
+}
+
+model Sequence {
+  code  String @id
+  value Int    @default(0)
+}

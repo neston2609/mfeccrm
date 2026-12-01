@@ -1,0 +1,20 @@
+[Unit]
+Description=MFEC Banking CRM API
+After=network.target
+
+[Service]
+Type=simple
+User=mfec-crm
+Group=mfec-crm
+WorkingDirectory=/opt/mfec-banking-crm
+EnvironmentFile=/etc/mfec-crm/crm.env
+ExecStart=/usr/bin/node apps/api/dist/main.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/mfec-banking-crm/data /opt/mfec-banking-crm/storage /opt/mfec-banking-crm/logs
+
+[Install]
+WantedBy=multi-user.target

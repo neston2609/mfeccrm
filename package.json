@@ -1,0 +1,25 @@
+{
+  "name": "mfec-banking-crm",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "setup": "npm run db:generate && npm run db:migrate && npm run db:seed",
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "db:migrate": "prisma migrate deploy --schema prisma/schema.prisma",
+    "db:seed": "tsx prisma/seed.ts",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run start:dev -w @mfec-crm/api",
+    "dev:web": "npm run dev -w @mfec-crm/web",
+    "build": "npm run build -w @mfec-crm/api && npm run build -w @mfec-crm/web",
+    "start": "npm run start:prod -w @mfec-crm/api",
+    "worker": "npm run worker -w @mfec-crm/api",
+    "test": "npm run test -w @mfec-crm/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "prisma": "^6.15.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}
