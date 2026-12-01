@@ -25,7 +25,7 @@ Updated: 2026-12-01
 - Prisma SQLite schema validation and PostgreSQL schema validation passed (PostgreSQL validation used a placeholder URL only; no PostgreSQL server was connected).
 - `npm test --workspace @mfec-crm/api -- --runInBand`: passed, 21 tests across four suites including session token hashing, login throttling, response PII redaction, request-size protection and workflow runtime/governance.
 - `npm run build`: passed for Nest API and React/Vite production app on Vite 6.4.x.
-- Local SQLite seed/runtime smoke cannot run on this workstation: Node is Windows ARM64, while the available Prisma 6 query engine is not a compatible Windows ARM64 binary. Release validation must run migration, seed and API/worker smoke on the target Linux x64 server before traffic is enabled.
+- Local SQLite seed/runtime smoke cannot run on this workstation: Node is Windows ARM64, while the available Prisma 6 query engine is not a compatible Windows ARM64 binary. Production Linux x64 deploy must run migrations, seed and API/worker smoke before routing traffic.
 - No authorized live Banking API integration calls were made; no Banking writes were attempted.
 
 ## Known limitations / next phases
