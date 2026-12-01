@@ -1,20 +1,24 @@
 [Unit]
-Description=MFEC Banking CRM Worker
-After=network.target mfec-crm-api.service
+Description=MFEC CRM Workflow Worker
+After=network-online.target mfec-crm-api.service
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=mfec-crm
 Group=mfec-crm
-WorkingDirectory=/opt/mfec-banking-crm
+WorkingDirectory=/opt/mfec-banking-crm/current
 EnvironmentFile=/etc/mfec-crm/crm.env
-ExecStart=/usr/bin/node apps/api/dist/worker.js
+ExecStart=/usr/bin/node /opt/mfec-banking-crm/current/apps/api/dist/worker.js
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=30
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ReadWritePaths=/opt/mfec-banking-crm/data /opt/mfec-banking-crm/storage /opt/mfec-banking-crm/logs
+ProtectHome=true
+ReadWritePaths=/var/lib/mfec-crm /opt/mfec-banking-crm/node_modules/.prisma /opt/mfec-banking-crm/node_modules/@prisma/client
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target
