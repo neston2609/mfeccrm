@@ -30,8 +30,8 @@ set +a
 [[ ${#CRM_ADMIN_PASSWORD} -ge 14 && ! "$CRM_ADMIN_PASSWORD" =~ ^Change-this ]] || { echo "Production CRM_ADMIN_PASSWORD is missing or weak" >&2; exit 2; }
 
 umask 077
-runuser -u mfec-crm -- env DATABASE_URL="$DATABASE_URL" NODE_ENV=production "$release_path/node_modules/.bin/prisma" migrate deploy --schema "$release_path/prisma/schema.prisma"
-runuser -u mfec-crm -- env DATABASE_URL="$DATABASE_URL" NODE_ENV=production CRM_ADMIN_PASSWORD="$CRM_ADMIN_PASSWORD" CRM_SUPERVISOR_PASSWORD="${CRM_SUPERVISOR_PASSWORD:-}" "$release_path/node_modules/.bin/tsx" "$release_path/prisma/seed.ts"
+runuser -u mfec-crm -- bash -c 'cd "$1" && exec env DATABASE_URL="$2" NODE_ENV=production "$1/node_modules/.bin/prisma" migrate deploy --schema "$1/prisma/schema.prisma"' _ "$release_path" "$DATABASE_URL"
+runuser -u mfec-crm -- bash -c 'cd "$1" && exec env DATABASE_URL="$2" NODE_ENV=production CRM_ADMIN_PASSWORD="$3" CRM_SUPERVISOR_PASSWORD="$4" "$1/node_modules/.bin/tsx" "$1/prisma/seed.ts"' _ "$release_path" "$DATABASE_URL" "$CRM_ADMIN_PASSWORD" "${CRM_SUPERVISOR_PASSWORD:-}"
 chown mfec-crm:mfec-crm /var/lib/mfec-crm/crm.db
 chmod 600 /var/lib/mfec-crm/crm.db
 
