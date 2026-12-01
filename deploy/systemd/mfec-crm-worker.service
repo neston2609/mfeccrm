@@ -17,7 +17,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/mfec-crm /opt/mfec-banking-crm/node_modules/.prisma /opt/mfec-banking-crm/node_modules/@prisma/client
+ReadWritePaths=/var/lib/mfec-crm
 UMask=0077
 
 [Install]
