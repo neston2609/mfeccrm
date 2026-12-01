@@ -14,6 +14,7 @@ async function run() {
   const workflowRuntime = app.get(WorkflowRuntime);
   console.log('MFEC CRM worker started; persistent queue polling enabled.');
   let polling = false;
+  let shuttingDown = false;
   const reclaim = async () => {
     if (polling) return;
     polling = true;
@@ -41,8 +42,16 @@ async function run() {
     } finally { polling = false; }
   };
   await reclaim();
-  setInterval(() => void reclaim().catch(error => console.error('Worker poll failed', error instanceof Error ? error.message : 'unknown')), 3000);
-  process.on('SIGINT', () => { void app.close().finally(() => db.$disconnect()); });
-  process.on('SIGTERM', () => { void app.close().finally(() => db.$disconnect()); });
+  const pollTimer = setInterval(() => void reclaim().catch(error => console.error('Worker poll failed', error instanceof Error ? error.message : 'unknown')), 3000);
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    clearInterval(pollTimer);
+    while (polling) await new Promise(resolve => setTimeout(resolve, 100));
+    await app.close();
+    await db.$disconnect();
+  };
+  process.on('SIGINT', () => { void shutdown(); });
+  process.on('SIGTERM', () => { void shutdown(); });
 }
 void run().catch(error => { console.error('Worker startup failed', error); process.exitCode = 1; });

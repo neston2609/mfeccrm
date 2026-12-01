@@ -31,6 +31,41 @@ set +a
 [[ ${#CRM_ADMIN_PASSWORD} -ge 14 && ! "$CRM_ADMIN_PASSWORD" =~ ^Change-this ]] || { echo "Production CRM_ADMIN_PASSWORD is missing or weak" >&2; exit 2; }
 
 umask 077
+install -d -o mfec-crm -g mfec-crm -m 700 /var/lib/mfec-crm/backups
+systemctl stop mfec-crm-api.service 2>/dev/null || true
+systemctl stop mfec-crm-worker.service 2>/dev/null || true
+if systemctl is-active --quiet mfec-crm-api.service || systemctl is-active --quiet mfec-crm-worker.service; then
+  echo "CRM service did not stop cleanly; refusing to migrate SQLite while it is in use" >&2
+  exit 1
+fi
+backup_path="/var/lib/mfec-crm/backups/crm-before-${release_id}-$(date -u +%Y%m%dT%H%M%SZ).db"
+runuser -u mfec-crm -- env CRM_DB_BACKUP="$backup_path" python3 - <<'PY'
+import os
+import sqlite3
+
+source = sqlite3.connect("file:/var/lib/mfec-crm/crm.db?mode=ro", uri=True, timeout=30)
+target = sqlite3.connect(os.environ["CRM_DB_BACKUP"])
+try:
+    source.backup(target)
+finally:
+    target.close()
+    source.close()
+PY
+chown mfec-crm:mfec-crm "$backup_path"
+chmod 600 "$backup_path"
+python3 - "$backup_path" <<'PY'
+import sqlite3
+import sys
+
+db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+try:
+    result = db.execute("PRAGMA quick_check").fetchone()[0]
+finally:
+    db.close()
+if result != "ok":
+    raise SystemExit("SQLite pre-migration backup did not pass quick_check")
+PY
+
 runuser -u mfec-crm -- bash -c 'cd "$1" && exec env DATABASE_URL="$2" NODE_ENV=production "$1/node_modules/.bin/prisma" migrate deploy --schema "$1/prisma/schema.prisma"' _ "$release_path" "$DATABASE_URL"
 runuser -u mfec-crm -- bash -c 'cd "$1" && exec env DATABASE_URL="$2" NODE_ENV=production CRM_ADMIN_PASSWORD="$3" CRM_SUPERVISOR_PASSWORD="$4" "$1/node_modules/.bin/tsx" "$1/prisma/seed.ts"' _ "$release_path" "$DATABASE_URL" "$CRM_ADMIN_PASSWORD" "${CRM_SUPERVISOR_PASSWORD:-}"
 chown mfec-crm:mfec-crm /var/lib/mfec-crm/crm.db
