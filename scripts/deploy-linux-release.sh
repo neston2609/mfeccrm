@@ -16,6 +16,7 @@ getent passwd mfec-crm >/dev/null || useradd --system --home /var/lib/mfec-crm -
 install -d -o root -g root -m 755 "$app_root/releases"
 install -d -o root -g mfec-crm -m 750 /etc/mfec-crm
 install -d -o mfec-crm -g mfec-crm -m 700 /var/lib/mfec-crm /var/lib/mfec-crm/storage /var/lib/mfec-crm/logs
+install -d -o root -g www-data -m 755 "/var/www/mfeccrm/releases/$release_id"
 chown -R root:mfec-crm "$release_path"
 chmod -R g+rX,o-rwx "$release_path"
 
@@ -35,6 +36,11 @@ runuser -u mfec-crm -- bash -c 'cd "$1" && exec env DATABASE_URL="$2" NODE_ENV=p
 chown mfec-crm:mfec-crm /var/lib/mfec-crm/crm.db
 chmod 600 /var/lib/mfec-crm/crm.db
 
+rsync -a --delete "$release_path/apps/web/dist/" "/var/www/mfeccrm/releases/$release_id/"
+chown -R root:www-data "/var/www/mfeccrm/releases/$release_id"
+find "/var/www/mfeccrm/releases/$release_id" -type d -exec chmod 755 {} +
+find "/var/www/mfeccrm/releases/$release_id" -type f -exec chmod 644 {} +
+ln -sfn "/var/www/mfeccrm/releases/$release_id" /var/www/mfeccrm/current
 ln -sfn "$release_path" "$app_root/current"
 
 install -o root -g root -m 644 "$release_path/deploy/systemd/mfec-crm-api.service" /etc/systemd/system/mfec-crm-api.service
@@ -81,6 +87,11 @@ systemctl reload nginx
 systemctl restart mfec-crm-api.service mfec-crm-worker.service
 systemctl is-active --quiet mfec-crm-api.service
 systemctl is-active --quiet mfec-crm-worker.service
-curl --fail --silent --show-error --resolve "$domain:443:127.0.0.1" "https://$domain/api/health" >/dev/null
+for attempt in $(seq 1 30); do
+  if curl --fail --silent --show-error --resolve "$domain:443:127.0.0.1" "https://$domain/api/health" >/dev/null; then break; fi
+  if [[ "$attempt" == 30 ]]; then echo "HTTPS API health check failed after restart" >&2; exit 1; fi
+  sleep 2
+done
+curl --fail --silent --show-error --resolve "$domain:443:127.0.0.1" "https://$domain/" | grep -q '<div id="root">'
 
 echo "CRM release $release_id deployed. Local API, worker and TLS vhost checks passed."
