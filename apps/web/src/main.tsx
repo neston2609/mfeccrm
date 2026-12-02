@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bell, BriefcaseBusiness, Building2, CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Clock3, CreditCard, FileText, Gauge, Globe2, Headphones, Layers3, LogOut, Menu, Plus, RefreshCw, Search, Settings2, ShieldCheck, Users, Workflow } from 'lucide-react';
 import './style.css';
+import './theme.css';
 import { WorkflowStudio } from './workflow';
 
 type User = { id: string; username: string; displayName: string; roles: string[] };
@@ -28,6 +29,7 @@ function App() {
   const [loginError, setLoginError] = useState('');
   const [page, setPage] = useState('Dashboard');
   const [drawer, setDrawer] = useState(false);
+  const [expandedGroup, setExpandedGroup] = useState<string | null>('WORKSPACE');
   const [query, setQuery] = useState('');
   const [customerResults, setCustomerResults] = useState<any>(null);
   const [customer, setCustomer] = useState<any>(null);
@@ -99,7 +101,7 @@ function App() {
     <aside className={`sidebar ${drawer ? 'open' : ''}`}>
       <div className="brand"><div className="logo-mark small">M</div><div><strong>MFEC <span>CRM</span></strong><small>SERVICE PLATFORM</small></div><button className="sidebar-close" onClick={() => setDrawer(false)}><ChevronDown size={17}/></button></div>
       <div className="tenant"><span className="tenant-icon"><Building2 size={16}/></span><div><b>Bank of MFEC</b><small>Customer Operations</small></div><ChevronDown size={14}/></div>
-      <nav>{navigation.map(group => <div className="nav-group" key={group.group}><div className="nav-label">{group.group}</div>{group.items.map(([name, Icon]) => <button key={name} className={`nav-item ${page === name ? 'active' : ''}`} onClick={() => { setPage(name); setDrawer(false); }}><Icon size={17}/><span>{name}</span>{name === 'My Approvals' && summary?.pendingApprovals > 0 && <em>{summary.pendingApprovals}</em>}</button>)}</div>)}</nav>
+      <nav>{navigation.map(group => { const expanded = expandedGroup === group.group; return <div className={`nav-group ${expanded ? 'expanded' : ''}`} key={group.group}><button className="nav-label nav-group-toggle" aria-expanded={expanded} onClick={() => setExpandedGroup(expanded ? null : group.group)}><span>{group.group}</span><ChevronDown size={16}/></button>{expanded && <div className="nav-submenu">{group.items.map(([name, Icon]) => <button key={name} className={`nav-item ${page === name ? 'active' : ''}`} onClick={() => { setPage(name); setExpandedGroup(group.group); setDrawer(false); }}><Icon size={18}/><span>{name}</span>{name === 'My Approvals' && summary?.pendingApprovals > 0 && <em>{summary.pendingApprovals}</em>}</button>)}</div>}</div>; })}</nav>
       <div className="sidebar-bottom"><div className="environment"><i/> Connected workspace <b>DEMO</b></div><div className="user-card"><div className="avatar">{user.displayName.slice(0,1)}</div><div><b>{user.displayName}</b><small>{user.roles.join(' · ')}</small></div><button title="Sign out" onClick={logout}><LogOut size={16}/></button></div></div>
     </aside>
     <main className="main-area">
